@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!--PWA-->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gastos">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Gastos</title>
+<!--/PWA-->
+<style>
+:root{--v:#0f766e;--v2:#14b8a6;--bg:#f4f6f5;--t:#14201d;--g:#6b7a76;--card:#fff;--r:#b91c1c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--t);font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:520px;margin:0 auto;padding:12px 14px 28px}
+h1{font-size:22px;margin:6px 0 10px;display:flex;justify-content:space-between;align-items:center}
+h1 button{font-size:14px}
+.card{background:var(--card);border-radius:18px;padding:12px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.lab{font-size:13px;color:var(--g);text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px}
+button{font:inherit;border:0;border-radius:14px;background:#e7eeec;color:var(--t);cursor:pointer}
+button:active{transform:scale(.97)}
+.amount{display:flex;align-items:center;gap:10px}
+.amount .val{flex:1;font-size:44px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;min-height:54px}
+.amount .val.neg{color:var(--v)}
+.sign{padding:10px 12px;font-size:15px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.keys button{height:58px;font-size:26px;font-weight:600;background:#eef2f1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:10px 14px;font-size:16px;border-radius:999px;background:#eef2f1}
+.chip.on,.seg button.on{background:var(--v);color:#fff}
+.more{background:none;color:var(--v);padding:8px 4px;font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg button{height:52px;font-size:17px;font-weight:600}
+input[type=date],input[type=text],input[type=password],input[type=search]{width:100%;font:inherit;font-size:17px;padding:12px;border:1px solid #d5dedb;border-radius:12px;background:#fff;color:var(--t)}
+input[type=search]{margin-bottom:8px}
+.row2{display:flex;gap:8px;align-items:center}
+.row2 input{flex:1}
+.row2 button{padding:12px 12px;font-size:15px;white-space:nowrap}
+.save{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));box-shadow:0 4px 14px rgba(15,118,110,.35);width:100%;height:64px;font-size:21px;font-weight:700;background:var(--v);color:#fff;margin-top:6px}
+.save:disabled{opacity:.45}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92%;background:#14201d;color:#fff;padding:14px 18px;border-radius:14px;font-size:16px;white-space:pre-line;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;z-index:9}
+.toast.err{background:var(--r)}
+.list{margin:0;padding:0;list-style:none}
+.list li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #eef2f1;font-size:15px}
+.list li:first-child{border-top:0}
+.list .c{font-weight:600}
+.list .s{color:var(--g);font-size:13px}
+.list .i{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.muted{color:var(--g);font-size:14px}
+.hidden{display:none!important}
+#setup p{margin:6px 0 12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section id="setup" class="card hidden">
+    <h1>Gastos</h1>
+    <p>Para conectar con tu hoja «Control de gastos», escribe tu clave. Solo te la pediré una vez en este iPhone.</p>
+    <input id="claveIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Clave">
+    <button class="save" id="claveBtn">Entrar</button>
+    <p class="muted" id="setupMsg"></p>
+  </section>
+
+  <main id="app" class="hidden">
+    <h1>Nuevo gasto <button id="reload" class="more" title="Actualizar">↻</button></h1>
+
+    <div class="card">
+      <div class="lab">Importe</div>
+      <div class="amount">
+        <button class="sign" id="sign" title="Tócalo para apuntar una devolución (importe negativo)">Gasto</button>
+        <div class="val" id="val">0 €</div>
+      </div>
+      <div class="keys" id="keys"></div>
+    </div>
+
+    <div class="card">
+      <div class="lab">Concepto</div>
+      <input id="buscar" type="search" placeholder="Buscar concepto…" class="hidden">
+      <div class="chips" id="chips"></div>
+      <button class="more" id="verTodos">Ver todos</button>
+    </div>
+
+    <div class="card">
+      <div class="lab">Cuenta</div>
+      <div class="seg" id="cuentas"></div>
+    </div>
+
+    <div class="card">
+      <div class="lab">Fecha</div>
+      <div class="row2">
+        <input id="fecha" type="date">
+        <button id="hoy">Hoy</button><button id="ayer">Ayer</button>
+      </div>
+      <div class="lab" style="margin-top:12px">Nota (opcional)</div>
+      <input id="nota" type="text" placeholder="Por ejemplo: cumple de Jimena" autocomplete="off">
+    </div>
+
+    <button class="save" id="guardar" disabled>Guardar</button>
+
+    <div class="card">
+      <div class="lab">Últimos apuntes</div>
+      <ul class="list" id="ultimos"><li class="muted">Cargando…</li></ul>
+    </div>
+    <p class="muted" style="text-align:center"><button class="more" id="salir">Cambiar clave</button></p>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  // URL del Apps Script (/exec). Solo se usa cuando la app está alojada fuera de Google (GitHub Pages…).
+  var API_URL = 'https://script.google.com/macros/s/AKfycbwbSlS0IRVOS0hRhK3vCNhwbZHQ4_uPY_7NrnE2G1w7aKYiGxjv7y5vqD1Sk8mToRBl/exec';
+  var GAS = typeof google !== 'undefined' && google.script && google.script.run;
+  var LS = (function(){ try { var t = window.localStorage; t.setItem('_t','1'); t.removeItem('_t'); return t; } catch(e){ var m = {}; return { getItem:function(k){ return k in m ? m[k] : null; }, setItem:function(k,v){ m[k]=String(v); }, removeItem:function(k){ delete m[k]; } }; } })(), K = 'gastos.clave', KC = 'gastos.cache', KA = 'gastos.cuenta';
+  var $ = function(id){ return document.getElementById(id); };
+  var st = { imp: '', neg: false, concepto: '', cuenta: LS.getItem(KA) || '', conceptos: [], cuentas: ['Revolut','BBVA','Efectivo'], todos: false };
+  var TOP = 10;
+
+  function clave(){ try { return LS.getItem(K) || ''; } catch(e){ return ''; } }
+
+  // ---------- llamadas al servidor ----------
+  function api(fn, args){
+    return new Promise(function(res, rej){
+      if (GAS) {
+        var r = google.script.run.withSuccessHandler(res).withFailureHandler(function(e){ rej(new Error(String(e && e.message || e).replace(/^Error:\s*/,''))); });
+        r[fn].apply(r, args);
+        return;
+      }
+      var c = args[0];
+      if (fn === 'apiInit') {
+        fetch(API_URL + '?clave=' + encodeURIComponent(c) + '&accion=init').then(function(r){ return r.text(); }).then(function(t){
+          try { res(JSON.parse(t)); } catch(e){ rej(new Error(/Clave incorrecta/.test(t) ? 'Clave incorrecta' : 'Respuesta inesperada del servidor')); }
+        }, function(){ rej(new Error('Sin conexión')); });
+      } else {
+        var d = args[1]; d.clave = c;
+        fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(d) })
+          .then(function(r){ return r.text(); })
+          .then(function(t){
+            var ok = t.indexOf('✅') === 0;
+            if (/Clave incorrecta/.test(t)) return rej(new Error('Clave incorrecta'));
+            fetch(API_URL + '?clave=' + encodeURIComponent(c) + '&accion=ultimos').then(function(r){ return r.json(); })
+              .then(function(u){ res({ mensaje:t, ok:ok, ultimos:u }); }, function(){ res({ mensaje:t, ok:ok }); });
+          }, function(){ rej(new Error('Sin conexión')); });
+      }
+    });
+  }
+
+  // ---------- interfaz ----------
+  function toast(msg, err){
+    var t = $('toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.style.display = 'block';
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ t.style.display = 'none'; }, err ? 5000 : 3200);
+  }
+  function eur(n){ return (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('es-ES',{minimumFractionDigits:2, maximumFractionDigits:2}) + ' €'; }
+  function hoyISO(off){ var d = new Date(); d.setDate(d.getDate() - (off||0)); return d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2); }
+  function isoADmy(s){ var p = s.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+
+  function pintaImporte(){
+    var s = st.imp || '0';
+    $('val').textContent = (st.neg ? '−' : '') + s + ' €';
+    $('val').className = 'val' + (st.neg ? ' neg' : '');
+    $('sign').textContent = st.neg ? 'Devolución (−)' : 'Gasto';
+    valida();
+  }
+  function tecla(k){
+    if (k === '⌫') st.imp = st.imp.slice(0, -1);
+    else if (k === ',') { if (st.imp.indexOf(',') < 0) st.imp = (st.imp || '0') + ','; }
+    else {
+      var dec = st.imp.split(',')[1];
+      if (dec !== undefined && dec.length >= 2) return;
+      if (st.imp.replace(',', '').length >= 7) return;
+      st.imp = (st.imp === '0' ? '' : st.imp) + k;
+    }
+    pintaImporte();
+  }
+  function pintaTeclado(){
+    var ks = ['1','2','3','4','5','6','7','8','9',',','0','⌫'], h = $('keys');
+    h.innerHTML = '';
+    ks.forEach(function(k){ var b = document.createElement('button'); b.textContent = k; b.onclick = function(){ tecla(k); }; h.appendChild(b); });
+  }
+  function pintaChips(){
+    var h = $('chips'), q = ($('buscar').value || '').toLowerCase().trim();
+    var lista = st.conceptos.filter(function(c){ return !q || c.toLowerCase().indexOf(q) > -1; });
+    if (!st.todos && !q) lista = lista.slice(0, TOP);
+    if (st.concepto && lista.indexOf(st.concepto) < 0) lista.unshift(st.concepto);
+    h.innerHTML = '';
+    lista.forEach(function(c){
+      var b = document.createElement('button'); b.className = 'chip' + (c === st.concepto ? ' on' : ''); b.textContent = c;
+      b.onclick = function(){ st.concepto = (st.concepto === c ? '' : c); pintaChips(); valida(); };
+      h.appendChild(b);
+    });
+    if (!lista.length) h.innerHTML = '<span class="muted">Sin resultados</span>';
+    $('verTodos').textContent = st.todos ? 'Ver menos' : 'Ver todos (' + st.conceptos.length + ')';
+    $('verTodos').classList.toggle('hidden', st.conceptos.length <= TOP);
+    $('buscar').classList.toggle('hidden', !st.todos);
+  }
+  function pintaCuentas(){
+    var h = $('cuentas'); h.innerHTML = '';
+    st.cuentas.forEach(function(c){
+      var b = document.createElement('button'); b.textContent = c; b.className = c === st.cuenta ? 'on' : '';
+      b.onclick = function(){ st.cuenta = c; try { LS.setItem(KA, c); } catch(e){} pintaCuentas(); valida(); };
+      h.appendChild(b);
+    });
+  }
+  function pintaUltimos(u){
+    var h = $('ultimos'); h.innerHTML = '';
+    if (!u || !u.length) { h.innerHTML = '<li class="muted">Sin datos</li>'; return; }
+    u.forEach(function(x){
+      var li = document.createElement('li');
+      var a = document.createElement('div');
+      var c = document.createElement('div'); c.className = 'c'; c.textContent = x.concepto;
+      var s = document.createElement('div'); s.className = 's'; s.textContent = x.fecha + ' · ' + x.cuenta + (x.nota ? ' · ' + x.nota : '');
+      a.appendChild(c); a.appendChild(s);
+      var i = document.createElement('div'); i.className = 'i'; i.textContent = eur(Number(x.importe) || 0);
+      li.appendChild(a); li.appendChild(i); h.appendChild(li);
+    });
+  }
+  function valida(){
+    var n = parseFloat((st.imp || '').replace(',', '.'));
+    $('guardar').disabled = !(n > 0 && st.concepto && st.cuenta && $('fecha').value);
+  }
+  function aplicaDatos(d){
+    if (d.conceptos && d.conceptos.length) st.conceptos = d.conceptos;
+    if (d.cuentas && d.cuentas.length) st.cuentas = d.cuentas;
+    pintaChips(); pintaCuentas();
+    if (d.ultimos) pintaUltimos(d.ultimos);
+  }
+
+  function cargar(silencioso){
+    return api('apiInit', [clave()]).then(function(d){
+      try { LS.setItem(KC, JSON.stringify({ conceptos:d.conceptos, cuentas:d.cuentas, ultimos:d.ultimos })); } catch(e){}
+      aplicaDatos(d);
+    }, function(e){
+      if (/Clave incorrecta/.test(e.message)) { try { LS.removeItem(K); } catch(x){} muestraSetup('La clave guardada ya no es válida. Escríbela de nuevo.'); }
+      else if (!silencioso) toast('No he podido actualizar: ' + e.message, true);
+    });
+  }
+
+  function guardar(){
+    var btn = $('guardar'); btn.disabled = true; btn.textContent = 'Guardando…';
+    var imp = (st.neg ? '-' : '') + st.imp;
+    var d = { fecha: isoADmy($('fecha').value), concepto: st.concepto, importe: imp, cuenta: st.cuenta, nota: $('nota').value.trim() };
+    api('apiGuardar', [clave(), d]).then(function(r){
+      btn.textContent = 'Guardar';
+      if (r.ok) {
+        toast(r.mensaje);
+        if (navigator.vibrate) navigator.vibrate(30);
+        st.imp = ''; st.neg = false; st.concepto = ''; $('nota').value = ''; $('fecha').value = hoyISO();
+        $('buscar').value = ''; st.todos = false;
+        pintaImporte(); pintaChips();
+        if (r.ultimos) pintaUltimos(r.ultimos);
+      } else { toast(r.mensaje, true); valida(); }
+    }, function(e){
+      btn.textContent = 'Guardar'; valida();
+      if (/Clave incorrecta/.test(e.message)) { try { LS.removeItem(K); } catch(x){} muestraSetup('Clave incorrecta. Escríbela de nuevo.'); }
+      else toast('❌ No se ha guardado: ' + e.message + '. Inténtalo otra vez.', true);
+    });
+  }
+
+  function muestraSetup(msg){ $('app').classList.add('hidden'); $('setup').classList.remove('hidden'); $('setupMsg').textContent = msg || ''; }
+  function muestraApp(){
+    $('setup').classList.add('hidden'); $('app').classList.remove('hidden');
+    try { var c = JSON.parse(LS.getItem(KC) || 'null'); if (c) aplicaDatos(c); } catch(e){}
+    cargar(false);
+  }
+
+  // ---------- arranque ----------
+  pintaTeclado(); pintaImporte(); pintaCuentas();
+  $('fecha').value = hoyISO();
+  $('fecha').onchange = valida;
+  $('hoy').onclick = function(){ $('fecha').value = hoyISO(); valida(); };
+  $('ayer').onclick = function(){ $('fecha').value = hoyISO(1); valida(); };
+  $('sign').onclick = function(){ st.neg = !st.neg; pintaImporte(); };
+  $('verTodos').onclick = function(){ st.todos = !st.todos; if (!st.todos) $('buscar').value = ''; pintaChips(); };
+  $('buscar').oninput = pintaChips;
+  $('guardar').onclick = guardar;
+  $('reload').onclick = function(){ cargar(false).then(function(){ toast('Actualizado'); }); };
+  $('salir').onclick = function(){ if (confirm('¿Borrar la clave guardada en este iPhone?')) { try { LS.removeItem(K); } catch(e){} muestraSetup(''); } };
+  $('claveBtn').onclick = function(){
+    var c = $('claveIn').value.trim(); if (!c) return;
+    $('setupMsg').textContent = 'Comprobando…';
+    api('apiInit', [c]).then(function(d){
+      try { LS.setItem(K, c); LS.setItem(KC, JSON.stringify(d)); } catch(e){}
+      $('claveIn').value = ''; muestraApp();
+    }, function(e){ $('setupMsg').textContent = /Clave incorrecta/.test(e.message) ? 'Clave incorrecta.' : 'No he podido conectar: ' + e.message; });
+  };
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden && clave()) { if (!st.imp) $('fecha').value = hoyISO(); cargar(true); } });
+  if (clave()) muestraApp(); else muestraSetup('');
+})();
+</script>
+</body>
+</html>
